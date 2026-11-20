@@ -1,0 +1,43 @@
+# /etc/sudoers.d/aiops — root for a fixed list of read commands, nothing else.
+# Install with mode 0440 and validate: visudo -cf <file>, then visudo -c.
+#
+# Things that cost us a failed rollout or would have:
+#
+# * sudo matches the full path it resolves the command to. The paths below
+#   are those of Ubuntu 24.04. A fleet that mixes older releases (/bin, /sbin)
+#   with merged-/usr ones is easiest served by writing every command under
+#   /usr/sbin, /usr/bin, /sbin and /bin: a path that does not exist on a host
+#   simply grants nothing there.
+#
+# * A wildcard may only be a whole final argument (`smartctl -a *`). Inside
+#   an argument (`--max-depth=*`) it is a syntax error for sudo-rs, the sudo
+#   of Ubuntu 26.04 — the file fails validation and is not installed.
+#
+# * A trailing `*` accepts ANY further arguments: `smartctl -a *` also
+#   matches `smartctl -a -s off /dev/sda`. Accept that knowingly, and write
+#   the exact form wherever the arguments are fixed: `dmesg -T`, never
+#   `dmesg *`, which would allow `dmesg -C` (clear the ring buffer).
+#
+# * A comma inside an argument must be escaped: `--level=err\,warn`.
+#
+# * The file name must not contain a dot: @includedir silently skips such
+#   files, and `visudo -cf` on the file alone will not tell you.
+
+aiops ALL=(root) NOPASSWD: /usr/bin/dmesg -T
+aiops ALL=(root) NOPASSWD: /usr/bin/dmesg -T --level=err\,warn
+aiops ALL=(root) NOPASSWD: /usr/sbin/smartctl --scan
+aiops ALL=(root) NOPASSWD: /usr/sbin/smartctl -a *
+aiops ALL=(root) NOPASSWD: /usr/sbin/smartctl -x *
+aiops ALL=(root) NOPASSWD: /usr/sbin/mdadm --detail *
+aiops ALL=(root) NOPASSWD: /usr/bin/lsof -nP +L1
+aiops ALL=(root) NOPASSWD: /usr/bin/du -xh --max-depth=1 *
+aiops ALL=(root) NOPASSWD: /usr/bin/ss -tlnp
+aiops ALL=(root) NOPASSWD: /usr/bin/ss -tanp
+aiops ALL=(root) NOPASSWD: /usr/sbin/ethtool -S *
+aiops ALL=(root) NOPASSWD: /usr/sbin/conntrack -S
+aiops ALL=(root) NOPASSWD: /usr/sbin/conntrack -C
+aiops ALL=(root) NOPASSWD: /usr/sbin/ufw status verbose
+aiops ALL=(root) NOPASSWD: /usr/sbin/iptables -S
+aiops ALL=(root) NOPASSWD: /usr/sbin/iptables -L -n -v
+aiops ALL=(root) NOPASSWD: /usr/sbin/nft list ruleset
+aiops ALL=(root) NOPASSWD: /usr/bin/docker ps -a

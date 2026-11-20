@@ -1,0 +1,30 @@
+# Alertmanager: copy production alerts to the agent without changing who gets
+# paged. Only the relevant parts are shown — merge them into your config.
+
+route:
+  routes:
+    # Put this route FIRST among the children. `continue: true` lets the alert
+    # carry on to your existing PagerDuty / Slack routes below it, so the
+    # agent is an extra recipient, not a replacement.
+    - matchers: ['env="production"']
+      receiver: aiops-agent
+      continue: true
+      # One investigation per alert group per day is plenty; the agent's run
+      # costs time and tokens, and a re-notification adds nothing new.
+      repeat_interval: 24h
+
+    # ... your existing routes ...
+
+receivers:
+  - name: aiops-agent
+    webhook_configs:
+      - url: http://<agent-host>:8090/hooks/alertmanager
+        # The agent investigates what is firing; a "resolved" notification
+        # would start a second run about a problem that is gone.
+        send_resolved: false
+        max_alerts: 20
+        http_config:
+          authorization:
+            type: Bearer
+            # Same value as hooks.token in OpenClaw.
+            credentials_file: /etc/alertmanager/secrets/aiops-hook-token

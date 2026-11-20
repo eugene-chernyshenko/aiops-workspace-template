@@ -1,0 +1,25 @@
+# ~/.ssh/config of the user OpenClaw runs as.
+#
+# The agent runs every command in a fresh shell and will not reliably pass
+# ssh options it was told about in a skill. Putting them here means a plain
+# `ssh <ip>` does the right thing — and ControlMaster turns "one SSH login per
+# command" (we saw ~15 logins a minute on the host under investigation) into
+# one login per host per investigation.
+
+# Keep any git remotes first and exclude them from the fleet block.
+Host git-infra
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/infra_deploy_key
+  IdentitiesOnly yes
+
+Host * !git-infra !github.com
+  User aiops
+  IdentityFile ~/.ssh/aiops_fleet
+  IdentitiesOnly yes
+  BatchMode yes
+  ConnectTimeout 10
+  StrictHostKeyChecking accept-new
+  ControlMaster auto
+  ControlPath ~/.ssh/cm-%C
+  ControlPersist 120s
