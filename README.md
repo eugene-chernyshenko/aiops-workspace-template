@@ -11,7 +11,7 @@ what to do — and the evidence below it.
 
 ```
 Alertmanager ──webhook──▶ OpenClaw ──▶ agent run ──▶ report in chat
-   (continue: true,          │            │
+   (continue: true,          │            │          and in the alert's Slack thread
     your paging is           │            ├─ curl  → metrics, Alertmanager, rule evaluator
     unchanged)               │            ├─ git   → read-only clone of your infra repo
                              │            └─ ssh   → read-only account on the hosts
@@ -44,6 +44,7 @@ template is a structure for writing it down where an agent can use it.
 | `workspace/skills/traps/` | on demand | **the ways people reach wrong conclusions** — grows with every mistake |
 | `workspace/skills/report/` | on demand | the report format |
 | `workspace/skills/metrics/`, `alerts/`, `repo/`, `ssh/` | on demand | one skill per access path: command templates, output-size rules, label conventions |
+| `workspace/skills/slack/` | on demand | posting the report into the thread of the alert's Slack message (optional) |
 | `workspace/topology/OVERVIEW.md` | on demand | **the map** — written by hand, pointing into the repo |
 | `examples/` | — | Alertmanager route, OpenClaw hook mapping, nginx, SSH config, read-only sudoers |
 
@@ -80,7 +81,23 @@ are and are worth reading first. Everything specific to a system is marked
    starts one isolated agent run per notification and delivers the report to
    chat. Apply it with `openclaw config set --batch-file`. Keep the gateway on
    loopback and expose only the hook path (`examples/nginx-hooks.conf`).
-7. **Make the knowledge part of the change process.** A change to what runs
+7. **Post into the alert's Slack thread (optional).** A Slack app in Socket
+   Mode, so nothing inbound is exposed: bot scopes `channels:history`,
+   `channels:read`, `chat:write`, `users:read`, no event subscriptions, so
+   nothing in Slack can start a run. Invite it to the alert channels. On the
+   OpenClaw side, plugin `@openclaw/slack` with `groupPolicy: allowlist` on
+   those channel IDs, DMs off, bots ignored, actions limited to `messages`.
+   That action group also carries edit and delete, so the `slack` skill is
+   what keeps the agent to reading and thread replies. Fill in its channel
+   table and match the `jq` to your Alertmanager Slack template.
+8. **Turn off the proactive check.** OpenClaw provisions a "Proactive check"
+   job at setup: every 30 minutes, in your chat session, with no instructions
+   — the agent decides by itself what to look at and reports into your chat.
+   It can find real things, but nobody wrote down what it checks or when it
+   should stay quiet, and it feeds your chat session. Disable it
+   (`openclaw automations disable <job-id>`) until you have written its job
+   down the way you wrote the investigation.
+9. **Make the knowledge part of the change process.** A change to what runs
    where, how a service is reached, its metrics or its alert rules updates the
    workspace in the same pull request. A stale map sends the agent down the
    wrong path, exactly as it would a new engineer.
@@ -116,6 +133,12 @@ recommending a cleanup that the cited runbook says was already done.
   (`{{payload.commonLabels}}`, `{{payload.alerts}}`) render as JSON.
 - **The hook token cannot be a SecretRef**; use an environment template
   (`"${OPENCLAW_HOOKS_TOKEN}"`) and keep the value in OpenClaw's `.env`.
+- **In Slack, use the `openclaw message` CLI, not the `message` tool.** In a
+  run started by a webhook the tool refuses Slack reads (`Delegated slack:read
+  requires current provider and account context`), because the run did not
+  come from Slack. Unable to read, our agent spent its first live run probing
+  the tool and posted a test message to a channel. The CLI reads and replies
+  in threads; it can also do more, so the boundary is the skill.
 - **Do not send `resolved` to the agent.** It starts a second investigation of
   a problem that is gone.
 - **One report, at the end.** A quick first impression before the

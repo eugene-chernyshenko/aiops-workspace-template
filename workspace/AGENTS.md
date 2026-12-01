@@ -31,6 +31,7 @@ anything.
 | Silences, alert state, loaded rules | Alertmanager API `<alertmanager-url>`, rule evaluator API `<ruler-url>` — GET only | `alerts` |
 | Alert definitions, inventory, docs | read-only clone of the infrastructure repo at `~/infra`, refreshed every few minutes | `repo` |
 | A host from the inside | SSH as a read-only account, root only for a fixed list of commands | `ssh` |
+| Slack: the alert channels | `openclaw message read` / `send --thread-id` through exec — read, and reply in a thread; nothing else | `slack` |
 
 Not reachable yet: <list what is missing, e.g. kubectl, logs, traces>. When a
 step needs one of them, say which check you would run and why, and carry on
@@ -40,10 +41,14 @@ with what you have.
 
 When you get an alert or a question about a problem:
 
-1. Read the `investigate` skill and follow it.
+1. Read the `investigate` skill and follow it. For an alert, the first command
+   of the run is `date -u +%s` — the `slack` skill matches messages against it.
 2. Read the `traps` skill before you state a cause.
-3. Read the `report` skill and send **one** complete message: the conclusion
+3. Read the `report` skill and write **one** complete report: the conclusion
    and what to do on top, the evidence below.
+4. For an alert, read the `slack` skill and post the report in the thread of
+   the alert's Slack message. Then answer with the report — that answer is
+   what goes to chat.
 
 One message per alert, at the end. Do not send progress updates or a first
 impression before the investigation is done.
